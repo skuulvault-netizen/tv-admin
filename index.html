@@ -3,15 +3,29 @@
 <title>TV Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
-body{font-family:system-ui;margin:0;background:#f4f1f5;color:#222}
-header{background:#6a1166;color:#fff;padding:14px 20px;display:flex;justify-content:space-between}
-main{max-width:980px;margin:20px auto;padding:0 14px}
-.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:18px;box-shadow:0 1px 4px #0002;overflow-x:auto}
-input,select,button{padding:9px;border:1px solid #ccc;border-radius:8px;font-size:14px}
-button{background:#6a1166;color:#fff;border:0;cursor:pointer}button.d{background:#c0392b}
-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px;border-bottom:1px solid #eee;text-align:left;word-break:break-all}
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0;background:#f4f1f5;color:#222;padding-bottom:70px}
+header{background:#6a1166;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header span{font-size:13px;opacity:.9}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card,.ch,details{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+input,select,button{width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px;margin-top:8px;background:#fff}
+button{background:#6a1166;color:#fff;border:0;font-weight:600}
+button.d{background:#c0392b}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+label{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:15px}
+label input{width:auto;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:12px;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.on{background:#d6f5df;color:#14703a}.off{background:#eee;color:#666}.hid{background:#fff1cc;color:#8a6100}
+.filters{display:flex;gap:6px;margin-top:8px}
+.filters button{margin:0;background:#e8dfe9;color:#6a1166;padding:9px;font-size:14px}
+.filters button.sel{background:#6a1166;color:#fff}
+summary{font-weight:700;font-size:16px;cursor:pointer}
 .hide{display:none}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
 </style></head><body>
 <header><b>TV Admin</b><span id="who"></span></header>
 <main>
@@ -19,62 +33,100 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px;borde
 <form onsubmit="login(event)"><input id="em" placeholder="Email" type="email" required><input id="pw" placeholder="Password" type="password" required><button>Log in</button></form></div>
 
 <div id="app" class="hide">
-<div class="card"><h3>Add channel</h3>
+<div class="card"><b id="count"></b>
+<input id="q" placeholder="Search channels..." oninput="apply()">
+<div class="filters"><button class="sel" data-f="all">All</button><button data-f="nolink">No link</button><button data-f="live">Live</button></div></div>
+<div id="list"></div>
+
+<details><summary>Add channel</summary>
 <form onsubmit="addCh(event)">
 <input id="n" placeholder="Name" required><input id="logo" placeholder="Logo URL">
-<input id="url" placeholder="Stream URL (.m3u8) or YouTube live URL" required>
+<input id="url" placeholder="Stream link (.m3u8 or YouTube live)" required>
 <select id="type"><option value="hls">HLS (.m3u8)</option><option value="youtube">YouTube live</option></select>
-<select id="cat"></select><input id="country" placeholder="Country (GH)"><input id="sort" type="number" placeholder="Order" value="0">
-<button>Add</button></form></div>
+<select id="cat"></select><input id="country" placeholder="Country (GH)"><input id="sort" type="number" placeholder="Order" value="100">
+<button>Add</button></form></details>
 
-<div class="card"><h3>Channels</h3><table><thead><tr><th>Name</th><th>Type</th><th>Stream link</th><th>Active</th><th>Premium</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<details><summary>Add movie</summary>
+<form onsubmit="addMovie(event)"><input id="mt" placeholder="Title" required><input id="mp" placeholder="Poster URL"><input id="mv" placeholder="Video URL (.m3u8 / .mp4)" required><button>Add movie</button></form></details>
 
-<div class="card"><h3>Add movie</h3>
-<form onsubmit="addMovie(event)"><input id="mt" placeholder="Title" required><input id="mp" placeholder="Poster URL"><input id="mv" placeholder="Video URL (.m3u8 / .mp4)" required><button>Add movie</button></form></div>
+<details><summary>Grant premium</summary>
+<form onsubmit="grant(event)"><input id="ge" type="email" placeholder="User email" required><input id="gd" type="number" placeholder="Days" value="30" required><button>Grant</button></form></details>
 
-<div class="card"><h3>Grant premium</h3>
-<form onsubmit="grant(event)"><input id="ge" type="email" placeholder="User email" required><input id="gd" type="number" placeholder="Days" value="30" required><button>Grant</button></form></div>
-
-<div class="card"><h3>Announcement</h3>
-<form onsubmit="post(event)"><input id="at" placeholder="Title" required><input id="ab" placeholder="Message" required><button>Post</button></form></div>
+<details><summary>Announcement</summary>
+<form onsubmit="post(event)"><input id="at" placeholder="Title" required><input id="ab" placeholder="Message" required><button>Post</button></form></details>
+<button class="d" onclick="logout()" style="margin-top:16px">Log out</button>
 </div></main>
+<div id="toast"></div>
 <script>
 const SB_URL='https://tbrfteyggdpfqjxownab.supabase.co', SB_KEY='sb_publishable_9gBX1AgS05UvULNUeiCYMg_CQboi_jq';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let flt='all';
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800);}
 async function login(e){e.preventDefault();
  const {error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});
  if(error)return alert(error.message);
+ enter($('em').value);}
+async function enter(email){
  const {data}=await sb.from('profiles').select('is_admin').single();
  if(!data?.is_admin){await sb.auth.signOut();return alert('Not an admin account');}
- $('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=$('em').value;load();}
+ $('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=email;load();}
+async function logout(){await sb.auth.signOut();location.reload();}
 async function load(){
  const cats=(await sb.from('categories').select().order('sort')).data||[];
  $('cat').innerHTML=cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
  const ch=(await sb.from('channels').select().order('sort')).data||[];
- $('rows').innerHTML=ch.map(c=>`<tr><td>${esc(c.name)}</td><td><select onchange="setType(${c.id},this.value)"><option value="hls" ${c.stream_type=='hls'?'selected':''}>HLS</option><option value="youtube" ${c.stream_type=='youtube'?'selected':''}>YouTube</option></select></td>
- <td><input style="width:100%" value="${esc(c.stream_url)}" placeholder="paste stream link" onchange="setUrl(${c.id},this.value)"></td>
- <td><input type="checkbox" ${c.active?'checked':''} onchange="tog(${c.id},this.checked)"></td>
- <td><input type="checkbox" ${c.premium?'checked':''} onchange="prem(${c.id},this.checked)"></td>
- <td><button class="d" onclick="del(${c.id})">Delete</button></td></tr>`).join('');}
+ $('list').innerHTML=ch.map(c=>`<div class="ch" data-id="${c.id}" data-name="${esc(c.name.toLowerCase())}">
+ <div class="top"><b>${esc(c.name)}</b><span class="tag"></span></div>
+ <input class="u" placeholder="Paste stream link" value="${esc(c.stream_url)}">
+ <input class="l" placeholder="Logo URL (optional)" value="${esc(c.logo_url||'')}">
+ <div class="row"><select class="t"><option value="hls" ${c.stream_type=='youtube'?'':'selected'}>HLS (.m3u8)</option><option value="youtube" ${c.stream_type=='youtube'?'selected':''}>YouTube</option></select>
+ <label><input type="checkbox" class="a" ${c.active?'checked':''}> Active</label>
+ <label><input type="checkbox" class="p" ${c.premium?'checked':''}> Premium</label></div>
+ <div class="row"><button class="save">Save</button><button class="d del">Delete</button></div></div>`).join('');
+ document.querySelectorAll('.ch').forEach(tag);
+ apply();}
+function tag(card){
+ const url=card.querySelector('.u').value.trim(), act=card.querySelector('.a').checked, t=card.querySelector('.tag');
+ if(!url){t.textContent='No link';t.className='tag off';}
+ else if(act){t.textContent='Live in app';t.className='tag on';}
+ else{t.textContent='Hidden';t.className='tag hid';}}
+function apply(){
+ const q=$('q').value.toLowerCase();let live=0,total=0;
+ document.querySelectorAll('.ch').forEach(c=>{
+  total++;const isLive=c.querySelector('.tag').classList.contains('on');if(isLive)live++;
+  const noLink=!c.querySelector('.u').value.trim();
+  const okF=flt==='all'||(flt==='nolink'&&noLink)||(flt==='live'&&isLive);
+  c.classList.toggle('hide',!(okF&&c.dataset.name.includes(q)));});
+ $('count').textContent=live+' live in app / '+total+' channels';}
+document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{
+ flt=b.dataset.f;document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('sel',x===b));apply();});
+$('list').addEventListener('input',e=>{
+ const card=e.target.closest('.ch');if(!card)return;
+ if(e.target.classList.contains('u')&&e.target.value.trim())card.querySelector('.a').checked=true;
+ tag(card);});
+$('list').addEventListener('click',async e=>{
+ const card=e.target.closest('.ch');if(!card)return;const id=+card.dataset.id;
+ if(e.target.classList.contains('save')){
+  const url=card.querySelector('.u').value.trim();
+  const {error}=await sb.from('channels').update({stream_url:url,logo_url:card.querySelector('.l').value.trim()||null,stream_type:card.querySelector('.t').value,active:url!==''&&card.querySelector('.a').checked,premium:card.querySelector('.p').checked}).eq('id',id);
+  if(error)return alert(error.message);
+  if(url==='')card.querySelector('.a').checked=false;
+  tag(card);apply();toast('Saved');}
+ if(e.target.classList.contains('del')){
+  if(confirm('Delete this channel?')){await sb.from('channels').delete().eq('id',id);card.remove();apply();toast('Deleted');}}});
 async function addCh(e){e.preventDefault();
  const {error}=await sb.from('channels').insert({name:$('n').value,logo_url:$('logo').value||null,stream_url:$('url').value,stream_type:$('type').value,category_id:+$('cat').value,country:$('country').value||null,sort:+$('sort').value});
- if(error)return alert(error.message);e.target.reset();load();}
+ if(error)return alert(error.message);e.target.reset();load();toast('Channel added');}
 async function addMovie(e){e.preventDefault();
  const {error}=await sb.from('movies').insert({title:$('mt').value,poster_url:$('mp').value||null,video_url:$('mv').value});
- if(error)return alert(error.message);e.target.reset();alert('Movie added');}
-async function setUrl(id,v){v=v.trim();
- const {error}=await sb.from('channels').update({stream_url:v,active:v!==''}).eq('id',id);
- if(error)alert(error.message);else load();}
-async function setType(id,v){await sb.from('channels').update({stream_type:v}).eq('id',id);}
-async function prem(id,v){await sb.from('channels').update({premium:v}).eq('id',id);}
+ if(error)return alert(error.message);e.target.reset();toast('Movie added');}
 async function grant(e){e.preventDefault();
  const {error}=await sb.rpc('grant_premium',{p_email:$('ge').value,p_days:+$('gd').value});
- if(error)return alert(error.message);e.target.reset();alert('Premium granted');}
-async function tog(id,v){await sb.from('channels').update({active:v}).eq('id',id);}
-async function del(id){if(confirm('Delete this channel?')){await sb.from('channels').delete().eq('id',id);load();}}
+ if(error)return alert(error.message);e.target.reset();toast('Premium granted');}
 async function post(e){e.preventDefault();
  const {error}=await sb.from('announcements').insert({title:$('at').value,body:$('ab').value});
- if(error)return alert(error.message);e.target.reset();alert('Posted');}
+ if(error)return alert(error.message);e.target.reset();toast('Posted');}
+(async()=>{const {data}=await sb.auth.getSession();if(data.session)enter(data.session.user.email);})();
 </script></body></html>
