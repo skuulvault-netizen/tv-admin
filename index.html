@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TV Admin</title>
+<title>FrankPlayOnline Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -12,6 +12,7 @@ main{max-width:640px;margin:0 auto;padding:12px}
 input,select,button{width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px;margin-top:8px;background:#fff}
 button{background:#6a1166;color:#fff;border:0;font-weight:600}
 button.d{background:#c0392b}
+button.alt{background:#e8dfe9;color:#6a1166}
 .row{display:flex;gap:8px;align-items:center}
 .row>*{flex:1}
 label{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:15px}
@@ -24,26 +25,63 @@ label input{width:auto;margin:0}
 .filters button.sel{background:#6a1166;color:#fff}
 summary{font-weight:700;font-size:16px;cursor:pointer}
 .hide{display:none}
+.stats{display:flex;gap:8px;margin:10px 0}
+.stat{flex:1;background:#f4f1f5;border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:22px;color:#6a1166}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
+.line button{width:auto;margin:0 0 0 6px;padding:8px 10px;font-size:14px}
+.u2{padding:10px 0;border-bottom:1px solid #eee}
+.u2 .row button{margin-top:8px;padding:9px;font-size:14px}
+@media(max-width:380px){.stat b{font-size:18px}}
+.stats{flex-wrap:wrap}.stat{flex:1 1 30%}
+.bars{display:flex;align-items:flex-end;gap:3px;height:70px;margin:6px 0 14px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.bar i{display:block;width:100%;background:#6a1166;border-radius:3px 3px 0 0;min-height:2px}
+.bar span{font-size:9px;color:#888}
+.meter{height:6px;background:#eee;border-radius:3px;margin:4px 0}
+.meter i{display:block;height:100%;background:#6a1166;border-radius:3px}
+.sorts{display:flex;gap:6px;margin:8px 0}
+.sorts button{margin:0;background:#e8dfe9;color:#6a1166;padding:9px;font-size:14px}
+.sorts button.sel{background:#6a1166;color:#fff}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
 #toast.show{opacity:1}
 </style></head><body>
-<header><b>TV Admin</b><span id="who"></span></header>
+<header><b>FrankPlayOnline Admin</b><span id="who"></span></header>
 <main>
 <div id="login" class="card"><h3>Admin login</h3>
 <form onsubmit="login(event)"><input id="em" placeholder="Email" type="email" required><input id="pw" placeholder="Password" type="password" required><button>Log in</button></form></div>
 
 <div id="app" class="hide">
+<div class="card"><b>Overview</b>
+<div class="stats" id="stats"></div>
+<small id="l1">Sign-ups, last 14 days</small><div class="bars" id="b1"></div>
+<small id="l2">Views, last 14 days</small><div class="bars" id="b2"></div></div>
+
+<div class="card"><b>Channel viewers</b>
+<div class="sorts"><button class="sel" data-s="views">All time</button><button data-s="views7">7 days</button><button data-s="viewers">Viewers</button></div>
+<div id="chs" style="max-height:440px;overflow:auto"></div>
+<button class="alt" onclick="exportCh()">Export CSV</button>
+<small>Views = every time a channel was opened. Viewers = different logged-in people. Counts start from when tracking was switched on.</small></div>
+
 <div class="card"><b id="count"></b>
 <input id="q" placeholder="Search channels..." oninput="apply()">
 <div class="filters"><button class="sel" data-f="all">All</button><button data-f="nolink">No link</button><button data-f="live">Live</button></div></div>
 <div id="list"></div>
+
+<details><summary id="repSum">Broken-channel reports</summary><div id="reps"></div></details>
+
+<details id="dUsr"><summary>Users</summary><input id="uq" placeholder="Search users..." oninput="showUsers()"><div id="users"></div></details>
+
+<details><summary>App info, contacts and update</summary>
+<form onsubmit="saveCfg(event)"><input id="av" placeholder="Latest version (e.g. 1.1.0)" required><input id="au" placeholder="APK download link"><input id="am" placeholder="Message (optional)"><input id="pi" placeholder="How to get premium (payment instructions shown in the app)"><input id="cw" placeholder="WhatsApp number with country code (e.g. 233501234567)"><input id="ce" type="email" placeholder="Support email"><input id="ai" placeholder="About text (shown on the Help page)"><button>Save</button></form>
+<small>When the latest version is higher than the one installed, users see an Update button.</small></details>
 
 <details><summary>Add channel</summary>
 <form onsubmit="addCh(event)">
 <input id="n" placeholder="Name" required><input id="logo" placeholder="Logo URL">
 <input id="url" placeholder="Stream link (.m3u8 or YouTube live)" required>
 <select id="type"><option value="hls">HLS (.m3u8)</option><option value="youtube">YouTube live</option></select>
-<select id="cat"></select><input id="country" placeholder="Country (GH)"><input id="sort" type="number" placeholder="Order" value="100">
+<select id="cat"></select><input id="country" placeholder="Country (GH)"><input id="sort" type="number" placeholder="Order" value="1000">
 <button>Add</button></form></details>
 
 <details><summary>Add movie</summary>
@@ -53,7 +91,7 @@ summary{font-weight:700;font-size:16px;cursor:pointer}
 <form onsubmit="grant(event)"><input id="ge" type="email" placeholder="User email" required><input id="gd" type="number" placeholder="Days" value="30" required><button>Grant</button></form></details>
 
 <details><summary>Announcement</summary>
-<form onsubmit="post(event)"><input id="at" placeholder="Title" required><input id="ab" placeholder="Message" required><button>Post</button></form></details>
+<form onsubmit="post(event)"><input id="at" placeholder="Title" required><input id="ab" placeholder="Message" required><label style="margin-top:8px">Publish at (optional, leave empty for now)</label><input id="ad" type="datetime-local"><button>Post</button></form></details>
 <button class="d" onclick="logout()" style="margin-top:16px">Log out</button>
 </div></main>
 <div id="toast"></div>
@@ -62,33 +100,37 @@ const SB_URL='https://tbrfteyggdpfqjxownab.supabase.co', SB_KEY='sb_publishable_
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let flt='all';
+let flt='all',cats=[],data=[],users=[];
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800);}
 async function login(e){e.preventDefault();
  const {error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});
  if(error)return alert(error.message);
  enter($('em').value);}
 async function enter(email){
- const {data}=await sb.from('profiles').select('is_admin').single();
- if(!data?.is_admin){await sb.auth.signOut();return alert('Not an admin account');}
+ const {data:p}=await sb.from('profiles').select('is_admin').single();
+ if(!p?.is_admin){await sb.auth.signOut();return alert('Not an admin account');}
  $('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=email;load();}
 async function logout(){await sb.auth.signOut();location.reload();}
+function catOpts(sel){return cats.map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.name)}</option>`).join('');}
 async function load(){
- const cats=(await sb.from('categories').select().order('sort')).data||[];
- $('cat').innerHTML=cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
- const ch=(await sb.from('channels').select().order('sort')).data||[];
- $('list').innerHTML=ch.map(c=>`<div class="ch" data-id="${c.id}" data-name="${esc(c.name.toLowerCase())}">
+ cats=(await sb.from('categories').select().order('sort')).data||[];
+ $('cat').innerHTML=catOpts(null);
+ data=(await sb.from('channels').select().order('sort')).data||[];
+ render();apply();stats();reports();config();}
+function render(){
+ $('list').innerHTML=data.map(c=>`<div class="ch" data-id="${c.id}" data-name="${esc(c.name.toLowerCase())}">
  <div class="top"><b>${esc(c.name)}</b><span class="tag"></span></div>
  <input class="u" placeholder="Paste stream link" value="${esc(c.stream_url)}">
  <input class="l" placeholder="Logo URL (optional)" value="${esc(c.logo_url||'')}">
  <div class="row"><select class="t"><option value="hls" ${c.stream_type=='youtube'?'':'selected'}>HLS (.m3u8)</option><option value="youtube" ${c.stream_type=='youtube'?'selected':''}>YouTube</option></select>
- <label><input type="checkbox" class="a" ${c.active?'checked':''}> Active</label>
+ <select class="k">${catOpts(c.category_id)}</select></div>
+ <div class="row"><label><input type="checkbox" class="a" ${c.active?'checked':''}> Active</label>
  <label><input type="checkbox" class="p" ${c.premium?'checked':''}> Premium</label></div>
- <div class="row"><button class="save">Save</button><button class="d del">Delete</button></div></div>`).join('');
- document.querySelectorAll('.ch').forEach(tag);
- apply();}
+ <div class="row"><button class="save">Save</button><button class="alt test">Test link</button></div>
+ <div class="row"><button class="alt up">Move up</button><button class="alt dn">Move down</button><button class="d del">Delete</button></div></div>`).join('');
+ document.querySelectorAll('.ch').forEach(tag);}
 function tag(card){
- const url=card.querySelector('.u').value.trim(), act=card.querySelector('.a').checked, t=card.querySelector('.tag');
+ const url=card.querySelector('.u').value.trim(),act=card.querySelector('.a').checked,t=card.querySelector('.tag');
  if(!url){t.textContent='No link';t.className='tag off';}
  else if(act){t.textContent='Live in app';t.className='tag on';}
  else{t.textContent='Hidden';t.className='tag hid';}}
@@ -106,16 +148,89 @@ $('list').addEventListener('input',e=>{
  const card=e.target.closest('.ch');if(!card)return;
  if(e.target.classList.contains('u')&&e.target.value.trim())card.querySelector('.a').checked=true;
  tag(card);});
+async function move(id,dir){
+ const i=data.findIndex(x=>x.id===id),j=i+dir;
+ if(j<0||j>=data.length)return toast('Cannot move further');
+ [data[i],data[j]]=[data[j],data[i]];
+ const jobs=[];
+ data.forEach((c,idx)=>{const s=(idx+1)*10;if(c.sort!==s){c.sort=s;jobs.push(sb.from('channels').update({sort:s}).eq('id',c.id));}});
+ await Promise.all(jobs);render();apply();toast('Moved');}
 $('list').addEventListener('click',async e=>{
- const card=e.target.closest('.ch');if(!card)return;const id=+card.dataset.id;
- if(e.target.classList.contains('save')){
+ const card=e.target.closest('.ch');if(!card)return;const id=+card.dataset.id,cl=e.target.classList;
+ if(cl.contains('save')){
   const url=card.querySelector('.u').value.trim();
-  const {error}=await sb.from('channels').update({stream_url:url,logo_url:card.querySelector('.l').value.trim()||null,stream_type:card.querySelector('.t').value,active:url!==''&&card.querySelector('.a').checked,premium:card.querySelector('.p').checked}).eq('id',id);
+  const row={stream_url:url,logo_url:card.querySelector('.l').value.trim()||null,stream_type:card.querySelector('.t').value,category_id:+card.querySelector('.k').value,active:url!==''&&card.querySelector('.a').checked,premium:card.querySelector('.p').checked};
+  const {error}=await sb.from('channels').update(row).eq('id',id);
   if(error)return alert(error.message);
-  if(url==='')card.querySelector('.a').checked=false;
-  tag(card);apply();toast('Saved');}
- if(e.target.classList.contains('del')){
-  if(confirm('Delete this channel?')){await sb.from('channels').delete().eq('id',id);card.remove();apply();toast('Deleted');}}});
+  Object.assign(data.find(x=>x.id===id),row);
+  card.querySelector('.a').checked=row.active;tag(card);apply();toast('Saved');}
+ if(cl.contains('test')){const u=card.querySelector('.u').value.trim();if(u)window.open(u,'_blank');else toast('Add a link first');}
+ if(cl.contains('up'))move(id,-1);
+ if(cl.contains('dn'))move(id,1);
+ if(cl.contains('del')){
+  if(confirm('Delete this channel?')){await sb.from('channels').delete().eq('id',id);data=data.filter(x=>x.id!==id);card.remove();apply();toast('Deleted');}}});
+let chStats=[],chSort='views';
+function bars(id,lab,text,arr){
+ const max=Math.max(1,...arr.map(x=>x.n)),sum=arr.reduce((a,x)=>a+x.n,0);
+ $(lab).textContent=text+' (total '+sum+')';
+ $(id).innerHTML=arr.map(x=>`<div class="bar" title="${x.d}: ${x.n}"><i style="height:${Math.round(x.n/max*100)}%"></i><span>${x.d.slice(8)}</span></div>`).join('');}
+async function stats(){
+ const {data:s,error}=await sb.rpc('admin_stats');
+ if(error){$('stats').innerHTML='<small>Run update_5.sql in Supabase to enable stats.</small>';$('chs').innerHTML='';return;}
+ const items=[['Registered',s.users],['New today',s.new1],['New 7 days',s.new7],['New 30 days',s.new30],['Premium now',s.premium],['Blocked',s.blocked],['Views all time',s.views_total],['Views 7 days',s.views7],['Guest views',s.guest_views]];
+ $('stats').innerHTML=items.map(([a,b])=>`<div class="stat"><b>${b}</b><small>${a}</small></div>`).join('');
+ bars('b1','l1','Sign-ups, last 14 days',s.signups14);
+ bars('b2','l2','Views, last 14 days',s.views14);
+ loadCh();}
+async function loadCh(){
+ const {data:r,error}=await sb.rpc('admin_channel_stats');
+ if(error){$('chs').innerHTML='<small>Run update_5.sql in Supabase to enable channel stats.</small>';return;}
+ chStats=r;showCh();}
+function showCh(){
+ const rows=[...chStats].sort((a,b)=>(b[chSort]-a[chSort])||a.cname.localeCompare(b.cname));
+ const max=Math.max(1,...rows.map(x=>x[chSort]));
+ $('chs').innerHTML=rows.map((x,i)=>`<div class="u2"><div class="top"><span>${i+1}. <b>${esc(x.cname)}</b></span><b>${x[chSort]}</b></div><div class="meter"><i style="width:${Math.round(x[chSort]/max*100)}%"></i></div><small>${x.views} views &middot; ${x.viewers} viewers &middot; ${x.views7} in 7 days${x.last_view?' &middot; last '+new Date(x.last_view).toLocaleDateString():''}</small></div>`).join('')||'<small>No channels</small>';}
+document.querySelectorAll('.sorts button').forEach(b=>b.onclick=()=>{
+ chSort=b.dataset.s;document.querySelectorAll('.sorts button').forEach(x=>x.classList.toggle('sel',x===b));showCh();});
+function exportCh(){
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const lines=['Channel,Views,Viewers,Views 7 days,Last view'].concat(chStats.map(x=>[q(x.cname),x.views,x.viewers,x.views7,q(x.last_view||'')].join(',')));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='channel-stats.csv';a.click();}
+async function reports(){
+ const {data:r,error}=await sb.from('reports').select('id,note,created_at,channel_id,channels(name)').eq('resolved',false).order('created_at',{ascending:false}).limit(100);
+ if(error){$('reps').innerHTML='<small>Run update_2.sql in Supabase to enable reports.</small>';return;}
+ $('repSum').textContent='Broken-channel reports ('+r.length+')';
+ $('reps').innerHTML=r.length?r.map(x=>`<div class="line"><span><b>${esc(x.channels?.name||'?')}</b><br><small>${new Date(x.created_at).toLocaleString()}</small></span><span><button class="alt rh" data-r="${x.id}" data-c="${x.channel_id}">Hide channel</button><button class="rr" data-r="${x.id}">Resolved</button></span></div>`).join(''):'<small>No open reports</small>';}
+$('reps').addEventListener('click',async e=>{
+ const r=e.target.dataset.r;if(!r)return;
+ if(e.target.classList.contains('rh')){await sb.from('channels').update({active:false}).eq('id',+e.target.dataset.c);}
+ await sb.from('reports').update({resolved:true}).eq('id',+r);
+ toast('Done');load();});
+async function loadUsers(){
+ const {data:u,error}=await sb.rpc('admin_users');
+ if(error){$('users').innerHTML='<small>Run update_2.sql in Supabase to enable users.</small>';return;}
+ users=u;showUsers();}
+function showUsers(){
+ const q=$('uq').value.toLowerCase();
+ $('users').innerHTML=users.filter(u=>((u.mail||'')+' '+(u.name||'')).toLowerCase().includes(q)).map(u=>{
+  const prem=u.prem&&new Date(u.prem)>new Date();
+  return `<div class="u2"><b>${esc(u.name||'(no name)')}</b> ${u.adm?'<span class="tag on">admin</span>':''}${u.ban?' <span class="tag hid">blocked</span>':''}<br><small>${esc(u.mail)}</small><br><small>${prem?'Premium until '+u.prem.slice(0,10):'Free'}</small>
+  <div class="row"><button class="g" data-m="${esc(u.mail)}">+30 days</button><button class="alt rv" data-id="${u.uid}">Revoke</button><button class="d bn" data-id="${u.uid}" data-b="${u.ban?0:1}">${u.ban?'Unblock':'Block'}</button></div></div>`;}).join('')||'<small>No users</small>';}
+$('dUsr').addEventListener('toggle',()=>{if($('dUsr').open)loadUsers();});
+$('users').addEventListener('click',async e=>{
+ const t=e.target,cl=t.classList;let r;
+ if(cl.contains('g'))r=await sb.rpc('grant_premium',{p_email:t.dataset.m,p_days:30});
+ else if(cl.contains('rv'))r=await sb.rpc('admin_revoke_premium',{p_id:t.dataset.id});
+ else if(cl.contains('bn'))r=await sb.rpc('admin_set_ban',{p_id:t.dataset.id,p_ban:t.dataset.b==='1'});
+ else return;
+ if(r.error)return alert(r.error.message);
+ toast('Done');loadUsers();});
+async function config(){
+ const {data:c}=await sb.from('app_config').select().eq('id',1).single();
+ if(c){$('av').value=c.latest_version||'';$('au').value=c.apk_url||'';$('am').value=c.message||'';$('pi').value=c.premium_info||'';$('cw').value=c.contact_whatsapp||'';$('ce').value=c.contact_email||'';$('ai').value=c.about_text||'';}}
+async function saveCfg(e){e.preventDefault();
+ const {error}=await sb.from('app_config').update({latest_version:$('av').value.trim(),apk_url:$('au').value.trim(),message:$('am').value.trim()||null,premium_info:$('pi').value.trim()||null,contact_whatsapp:$('cw').value.trim()||null,contact_email:$('ce').value.trim()||null,about_text:$('ai').value.trim()||null}).eq('id',1);
+ if(error)return alert(error.message);toast('Saved');}
 async function addCh(e){e.preventDefault();
  const {error}=await sb.from('channels').insert({name:$('n').value,logo_url:$('logo').value||null,stream_url:$('url').value,stream_type:$('type').value,category_id:+$('cat').value,country:$('country').value||null,sort:+$('sort').value});
  if(error)return alert(error.message);e.target.reset();load();toast('Channel added');}
@@ -126,7 +241,7 @@ async function grant(e){e.preventDefault();
  const {error}=await sb.rpc('grant_premium',{p_email:$('ge').value,p_days:+$('gd').value});
  if(error)return alert(error.message);e.target.reset();toast('Premium granted');}
 async function post(e){e.preventDefault();
- const {error}=await sb.from('announcements').insert({title:$('at').value,body:$('ab').value});
+ const {error}=await sb.from('announcements').insert({title:$('at').value,body:$('ab').value,publish_at:$('ad').value?new Date($('ad').value).toISOString():new Date().toISOString()});
  if(error)return alert(error.message);e.target.reset();toast('Posted');}
 (async()=>{const {data}=await sb.auth.getSession();if(data.session)enter(data.session.user.email);})();
 </script></body></html>
