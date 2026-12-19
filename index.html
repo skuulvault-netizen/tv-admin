@@ -79,8 +79,8 @@ summary{font-weight:700;font-size:16px;cursor:pointer}
 <details><summary>Add channel</summary>
 <form onsubmit="addCh(event)">
 <input id="n" placeholder="Name" required><input id="logo" placeholder="Logo URL">
-<input id="url" placeholder="Stream link (.m3u8 or YouTube live)" required>
-<select id="type"><option value="hls">HLS (.m3u8)</option><option value="youtube">YouTube live</option></select>
+<input id="url" placeholder="Stream link (.m3u8, YouTube live or web page)" required>
+<select id="type"><option value="hls">HLS (.m3u8)</option><option value="youtube">YouTube live</option><option value="web">Web page (opens in browser)</option></select>
 <select id="cat"></select><input id="country" placeholder="Country (GH)"><input id="sort" type="number" placeholder="Order" value="1000">
 <button>Add</button></form></details>
 
@@ -122,7 +122,7 @@ function render(){
  <div class="top"><b>${esc(c.name)}</b><span class="tag"></span></div>
  <input class="u" placeholder="Paste stream link" value="${esc(c.stream_url)}">
  <input class="l" placeholder="Logo URL (optional)" value="${esc(c.logo_url||'')}">
- <div class="row"><select class="t"><option value="hls" ${c.stream_type=='youtube'?'':'selected'}>HLS (.m3u8)</option><option value="youtube" ${c.stream_type=='youtube'?'selected':''}>YouTube</option></select>
+ <div class="row"><select class="t"><option value="hls" ${c.stream_type=='youtube'||c.stream_type=='web'?'':'selected'}>HLS (.m3u8)</option><option value="youtube" ${c.stream_type=='youtube'?'selected':''}>YouTube</option><option value="web" ${c.stream_type=='web'?'selected':''}>Web page</option></select>
  <select class="k">${catOpts(c.category_id)}</select></div>
  <div class="row"><label><input type="checkbox" class="a" ${c.active?'checked':''}> Active</label>
  <label><input type="checkbox" class="p" ${c.premium?'checked':''}> Premium</label></div>
