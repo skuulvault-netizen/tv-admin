@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FrankPlayOnline Content</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0;background:#f4f1f5;color:#222;padding-bottom:70px}
+header{background:#6a1166;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header span{font-size:13px;opacity:.9}
+header a{color:#fff}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card,details{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+details details{box-shadow:none;border:1px solid #eee;margin-top:10px}
+input,select,button,textarea{width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px;margin-top:8px;background:#fff;font-family:inherit}
+button{background:#6a1166;color:#fff;border:0;font-weight:600}
+button.d{background:#c0392b}
+button.alt{background:#e8dfe9;color:#6a1166}
+label{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:15px}
+label input{width:auto;margin:0}
+summary{font-weight:700;font-size:16px;cursor:pointer}
+.line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
+.line small{word-break:break-all}
+.line>span:last-child{display:flex;gap:6px;align-items:center}
+.line button{width:auto;margin:0;padding:8px 10px;font-size:14px}
+.hide{display:none}
+.list{max-height:360px;overflow:auto;margin-top:8px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
+</style></head><body>
+<header><b>Content manager</b><span><a href="index.html">Dashboard</a> &middot; <span id="who"></span></span></header>
+<main>
+<div id="login" class="card"><h3>Admin login</h3>
+<form onsubmit="login(event)"><input id="em" placeholder="Email" type="email" required><input id="pw" placeholder="Password" type="password" required><button>Log in</button></form></div>
+
+<div id="app" class="hide">
+<details open><summary>Quiz questions</summary>
+<small id="qcount"></small>
+<select id="qcat"></select>
+<select id="qlv"><option value="easy">Level: easy</option><option value="medium" selected>Level: medium</option><option value="hard">Level: hard</option></select>
+<form id="qform" onsubmit="saveQ(event)">
+<textarea id="qt" rows="2" placeholder="Type the question" required></textarea>
+<input id="oa" placeholder="Option A" required>
+<input id="ob" placeholder="Option B" required>
+<input id="oc" placeholder="Option C (optional)">
+<input id="od" placeholder="Option D (optional)">
+<select id="qans"><option value="0">Correct answer: A</option><option value="1">Correct answer: B</option><option value="2">Correct answer: C</option><option value="3">Correct answer: D</option></select>
+<button id="qbtn">Add question</button>
+<button type="button" class="alt hide" id="qcancel" onclick="cancelEdit()">Cancel editing</button>
+</form>
+<details><summary>Add many at once (paste)</summary>
+<form onsubmit="importQ(event)">
+<textarea id="qbulk" rows="6" placeholder="One question per line:&#10;Question | Option A | Option B | Option C | Option D | Correct letter | level (optional)&#10;&#10;Example:&#10;Capital of Ghana? | Kumasi | Accra | Tamale | Takoradi | B | easy&#10;True or false? The sun is a star | True | False | | | A"></textarea>
+<button>Import questions</button></form></details>
+<input id="qsearch" placeholder="Search questions..." oninput="showQs()">
+<div class="list" id="qlist"></div></details>
+
+<details><summary>Quiz categories</summary>
+<form onsubmit="addCat(event)"><input id="cn" placeholder="Category name" required><button>Add category</button></form>
+<div class="list" id="clist"></div></details>
+
+<details><summary>FM radio stations</summary>
+<form onsubmit="addRadio(event)"><input id="rn" placeholder="Station name" required><input id="ru" placeholder="Stream link (mp3, aac or .m3u8)" required><button>Add station</button></form>
+<div class="list" id="rlist"></div></details>
+
+<details><summary>Newspapers</summary>
+<form onsubmit="addPaper(event)"><input id="nn" placeholder="Newspaper name" required><input id="nu" placeholder="Website address (https://...)" required><button>Add newspaper</button></form>
+<div class="list" id="plist"></div></details>
+
+<details><summary>Movies and TV shows</summary>
+<form onsubmit="addMovie(event)"><input id="mt" placeholder="Title" required><input id="mp" placeholder="Poster image link"><input id="mv" placeholder="Video link (.m3u8 / .mp4)" required>
+<select id="mk"><option value="movie">Movie</option><option value="show">TV show</option></select><button>Add</button></form>
+<div class="list" id="mlist"></div></details>
+
+<button class="d" onclick="logout()" style="margin-top:16px">Log out</button>
+</div></main>
+<div id="toast"></div>
+<script>
+const sb=supabase.createClient('https://tbrfteyggdpfqjxownab.supabase.co','sb_publishable_9gBX1AgS05UvULNUeiCYMg_CQboi_jq');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800);}
+async function login(e){e.preventDefault();
+ const {error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});
+ if(error)return alert(error.message);enter($('em').value);}
+async function enter(email){
+ const {data:p}=await sb.from('profiles').select('is_admin').single();
+ if(!p?.is_admin){await sb.auth.signOut();return alert('Not an admin account');}
+ $('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=email;loadAll();}
+async function logout(){await sb.auth.signOut();location.reload();}
+function row(table,id,title,sub,active){
+ return `<div class="line"><span><b>${esc(title)}</b>${sub?'<br><small>'+esc(sub)+'</small>':''}</span><span>${active===undefined?'':`<label><input type="checkbox" data-tog="1" data-t="${table}" data-id="${id}" ${active?'checked':''}> on</label>`}<button class="d" data-del="1" data-t="${table}" data-id="${id}">Delete</button></span></div>`;}
+let cats=[],qrows=[],editId=null;
+async function loadCats(){
+ cats=(await sb.from('quiz_categories').select().order('sort')).data||[];
+ const keep=$('qcat').value;
+ $('qcat').innerHTML=cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+ if(keep)$('qcat').value=keep;
+ $('clist').innerHTML=cats.map(c=>row('quiz_categories',c.id,c.name,'',c.active)).join('')||'<small>No categories</small>';}
+async function loadQs(){
+ const {data}=await sb.from('quiz_questions').select().order('id',{ascending:false}).limit(1000);
+ qrows=data||[];const by={};qrows.forEach(r=>{by[r.category_id]=(by[r.category_id]||0)+1;});
+ $('qcount').textContent=qrows.length+' questions. '+cats.map(c=>c.name+': '+(by[c.id]||0)).join(' · ');
+ showQs();}
+function showQs(){
+ const q=$('qsearch').value.toLowerCase();
+ const name=id=>(cats.find(c=>c.id===id)||{}).name||'';
+ $('qlist').innerHTML=qrows.filter(r=>r.question.toLowerCase().includes(q)).slice(0,60).map(r=>`<div class="line"><span><b>${esc(r.question)}</b><br><small>${esc(name(r.category_id))} &middot; ${esc(r.difficulty)} &middot; answer ${'ABCD'[r.answer]}</small></span><span><label><input type="checkbox" data-tog="1" data-t="quiz_questions" data-id="${r.id}" ${r.active?'checked':''}> on</label><button class="alt" data-edit="${r.id}">Edit</button><button class="d" data-del="1" data-t="quiz_questions" data-id="${r.id}">Delete</button></span></div>`).join('')||'<small>No questions</small>';}
+function startEdit(id){
+ const r=qrows.find(x=>x.id===id);if(!r)return;editId=id;
+ $('qcat').value=r.category_id;$('qlv').value=r.difficulty||'medium';$('qt').value=r.question;
+ $('oa').value=r.option_a;$('ob').value=r.option_b;$('oc').value=r.option_c||'';$('od').value=r.option_d||'';
+ $('qans').value=r.answer;$('qbtn').textContent='Save changes';$('qcancel').classList.remove('hide');
+ $('qt').scrollIntoView({behavior:'smooth',block:'center'});}
+function cancelEdit(){editId=null;$('qform').reset();$('qbtn').textContent='Add question';$('qcancel').classList.add('hide');}
+async function saveQ(e){e.preventDefault();
+ const c=$('oc').value.trim(),d=$('od').value.trim(),ans=+$('qans').value;
+ if(d&&!c)return alert('Fill option C before option D');
+ if((ans===2&&!c)||(ans===3&&!d))return alert('The correct answer must be an option you filled in');
+ const row={category_id:+$('qcat').value,difficulty:$('qlv').value,question:$('qt').value.trim(),option_a:$('oa').value.trim(),option_b:$('ob').value.trim(),option_c:c||null,option_d:d||null,answer:ans};
+ if(!row.category_id)return alert('Add a category first');
+ const {error}=editId?await sb.from('quiz_questions').update(row).eq('id',editId):await sb.from('quiz_questions').insert(row);
+ if(error)return alert(error.message);
+ toast(editId?'Saved':'Question added');cancelEdit();loadQs();}
+async function loadRadio(){const {data}=await sb.from('radio_stations').select().order('sort');
+ $('rlist').innerHTML=(data||[]).map(r=>row('radio_stations',r.id,r.name,r.stream_url,r.active)).join('')||'<small>No stations yet</small>';}
+async function loadPapers(){const {data}=await sb.from('newspapers').select().order('sort');
+ $('plist').innerHTML=(data||[]).map(r=>row('newspapers',r.id,r.name,r.url,r.active)).join('')||'<small>No newspapers yet</small>';}
+async function loadMovies(){const {data}=await sb.from('movies').select('id,title,kind,active').order('id',{ascending:false}).limit(40);
+ $('mlist').innerHTML=(data||[]).map(r=>row('movies',r.id,r.title,r.kind==='show'?'TV show':'Movie',r.active)).join('')||'<small>Nothing yet</small>';}
+async function loadAll(){await loadCats();loadQs();loadRadio();loadPapers();loadMovies();}
+const reload={quiz_categories:loadAll,quiz_questions:loadQs,radio_stations:loadRadio,newspapers:loadPapers,movies:loadMovies};
+document.addEventListener('click',async e=>{const t=e.target;
+ if(t.dataset.edit){startEdit(+t.dataset.edit);return;}
+ if(t.dataset.del){if(!confirm('Delete this item?'))return;
+  const {error}=await sb.from(t.dataset.t).delete().eq('id',+t.dataset.id);
+  if(error)return alert(error.message);toast('Deleted');reload[t.dataset.t]();}});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.tog){const {error}=await sb.from(t.dataset.t).update({active:t.checked}).eq('id',+t.dataset.id);
+  if(error)alert(error.message);else toast('Saved');}});
+async function add(table,obj,form,after){
+ const {error}=await sb.from(table).insert(obj);
+ if(error)return alert(error.message);form.reset();toast('Added');after();}
+function addCat(e){e.preventDefault();add('quiz_categories',{name:$('cn').value.trim(),sort:cats.length+1},e.target,loadAll);}
+function addRadio(e){e.preventDefault();add('radio_stations',{name:$('rn').value.trim(),stream_url:$('ru').value.trim()},e.target,loadRadio);}
+function addPaper(e){e.preventDefault();add('newspapers',{name:$('nn').value.trim(),url:$('nu').value.trim()},e.target,loadPapers);}
+function addMovie(e){e.preventDefault();add('movies',{title:$('mt').value.trim(),poster_url:$('mp').value.trim()||null,video_url:$('mv').value.trim(),kind:$('mk').value},e.target,loadMovies);}
+async function importQ(e){e.preventDefault();
+ const cat=+$('qcat').value;if(!cat)return alert('Add a category first');
+ const rows=[],bad=[];
+ $('qbulk').value.split('\n').map(l=>l.trim()).filter(Boolean).forEach((l,i)=>{
+  const p=l.split('|').map(x=>x.trim());
+  const ans='ABCD'.indexOf((p[5]||'').toUpperCase());
+  if(p.length<6||!p[0]||!p[1]||!p[2]||ans<0||(ans===2&&!p[3])||(ans===3&&!p[4])||(p[4]&&!p[3])){bad.push(i+1);return;}
+  const lv=(p[6]||'').toLowerCase();
+  rows.push({category_id:cat,question:p[0],option_a:p[1],option_b:p[2],option_c:p[3]||null,option_d:p[4]||null,answer:ans,difficulty:['easy','medium','hard'].includes(lv)?lv:$('qlv').value});});
+ if(bad.length)return alert('Please check line(s): '+bad.join(', '));
+ if(!rows.length)return alert('Nothing to import');
+ const {error}=await sb.from('quiz_questions').insert(rows);
+ if(error)return alert(error.message);$('qbulk').value='';toast('Imported '+rows.length);loadQs();}
+(async()=>{const {data}=await sb.auth.getSession();if(data.session)enter(data.session.user.email);})();
+</script></body></html>
