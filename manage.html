@@ -33,6 +33,10 @@ summary{font-weight:700;font-size:16px;cursor:pointer}
 <form onsubmit="login(event)"><input id="em" placeholder="Email" type="email" required><input id="pw" placeholder="Password" type="password" required><button>Log in</button></form></div>
 
 <div id="app" class="hide">
+<details><summary>App features</summary>
+<label><input type="checkbox" id="aiOn" onchange="setAi(this.checked)"> AI Assistant is switched on</label>
+<small>Turn this on only after the ai-chat function and API key are set up. People will see the change when they next open the app.</small></details>
+
 <details open><summary>Quiz questions</summary>
 <small id="qcount"></small>
 <select id="qcat"></select>
@@ -53,6 +57,15 @@ summary{font-weight:700;font-size:16px;cursor:pointer}
 <button>Import questions</button></form></details>
 <input id="qsearch" placeholder="Search questions..." oninput="showQs()">
 <div class="list" id="qlist"></div></details>
+
+<details><summary>Reels (short videos)</summary>
+<form onsubmit="addReel(event)">
+<input id="rt" placeholder="Caption" required>
+<input id="rf" type="file" accept="video/*">
+<input id="rv" placeholder="...or paste a video link (.mp4)">
+<button id="rbtn">Add reel</button></form>
+<small id="rstat">Upload videos under 50 MB. Short, vertical clips under 30 seconds work best.</small>
+<div class="list" id="rllist"></div></details>
 
 <details><summary>Quiz categories</summary>
 <form onsubmit="addCat(event)"><input id="cn" placeholder="Category name" required><button>Add category</button></form>
@@ -127,8 +140,29 @@ async function loadPapers(){const {data}=await sb.from('newspapers').select().or
  $('plist').innerHTML=(data||[]).map(r=>row('newspapers',r.id,r.name,r.url,r.active)).join('')||'<small>No newspapers yet</small>';}
 async function loadMovies(){const {data}=await sb.from('movies').select('id,title,kind,active').order('id',{ascending:false}).limit(40);
  $('mlist').innerHTML=(data||[]).map(r=>row('movies',r.id,r.title,r.kind==='show'?'TV show':'Movie',r.active)).join('')||'<small>Nothing yet</small>';}
-async function loadAll(){await loadCats();loadQs();loadRadio();loadPapers();loadMovies();}
-const reload={quiz_categories:loadAll,quiz_questions:loadQs,radio_stations:loadRadio,newspapers:loadPapers,movies:loadMovies};
+async function loadReels(){const {data}=await sb.from('reels').select('id,title,likes,views,active').order('id',{ascending:false}).limit(40);
+ $('rllist').innerHTML=(data||[]).map(r=>row('reels',r.id,r.title||'(no caption)',r.likes+' likes · '+r.views+' views',r.active)).join('')||'<small>No reels yet</small>';}
+async function addReel(e){e.preventDefault();
+ const f=$('rf').files[0];let url=$('rv').value.trim();
+ if(!f&&!url)return alert('Choose a video file or paste a link');
+ if(f){
+  if(f.size>50*1024*1024)return alert('This video is over 50 MB. Please shorten or compress it.');
+  $('rstat').textContent='Uploading... please wait';$('rbtn').disabled=true;
+  const ext=(f.name.split('.').pop()||'mp4').toLowerCase();
+  const path=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  const {error:ue}=await sb.storage.from('reels').upload(path,f,{contentType:f.type||'video/mp4',cacheControl:'3600'});
+  $('rbtn').disabled=false;
+  if(ue){$('rstat').textContent='';return alert('Upload failed: '+ue.message);}
+  url=sb.storage.from('reels').getPublicUrl(path).data.publicUrl;}
+ $('rstat').textContent='Upload videos under 50 MB. Short, vertical clips under 30 seconds work best.';
+ const {error}=await sb.from('reels').insert({title:$('rt').value.trim(),video_url:url});
+ if(error)return alert(error.message);
+ e.target.reset();toast('Reel added');loadReels();}
+async function loadFlags(){const {data}=await sb.from('app_config').select('ai_enabled').eq('id',1).single();if(data)$('aiOn').checked=!!data.ai_enabled;}
+async function setAi(v){const {error}=await sb.from('app_config').update({ai_enabled:v}).eq('id',1);
+ if(error){alert(error.message);loadFlags();}else toast(v?'AI Assistant switched on':'AI Assistant switched off');}
+async function loadAll(){loadFlags();await loadCats();loadQs();loadRadio();loadPapers();loadMovies();loadReels();}
+const reload={reels:loadReels,quiz_categories:loadAll,quiz_questions:loadQs,radio_stations:loadRadio,newspapers:loadPapers,movies:loadMovies};
 document.addEventListener('click',async e=>{const t=e.target;
  if(t.dataset.edit){startEdit(+t.dataset.edit);return;}
  if(t.dataset.del){if(!confirm('Delete this item?'))return;
