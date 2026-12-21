@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reels feed - FrankPlayOnline</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0;background:#f4f1f5;color:#222;padding-bottom:70px}
+header{background:#6a1166;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+header a{color:#fff;font-size:13px}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+input,button{width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px;margin-top:8px;background:#fff;font-family:inherit}
+button{background:#6a1166;color:#fff;border:0;font-weight:600}
+button.d{background:#c0392b}button.alt{background:#e8dfe9;color:#6a1166}
+label{display:flex;align-items:center;gap:6px;font-size:15px}
+label input{width:auto;margin:0}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
+.line>span:last-child{display:flex;gap:6px;align-items:center}
+.line button{width:auto;margin:0;padding:8px 10px;font-size:14px}
+.list{max-height:340px;overflow:auto}
+.hide{display:none}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1}
+</style></head><body>
+<header><b>Reels feed</b><a href="manage.html">Content manager</a></header>
+<main>
+<div id="login" class="card"><h3>Admin login</h3>
+<form onsubmit="login(event)"><input id="em" type="email" placeholder="Email" required><input id="pw" type="password" placeholder="Password" required><button>Log in</button></form></div>
+<div id="app" class="hide">
+<div class="card"><b>Auto-feed from YouTube</b><br>
+<small>Add channels you like. New short videos from them are added to Reels automatically.</small>
+<form onsubmit="addSrc(event)"><input id="sh" placeholder="YouTube handle, e.g. @joynewsonline" required><input id="sn" placeholder="Display name (optional)"><button>Add channel</button></form>
+<button class="alt" id="fbtn" onclick="fetchNow()">Fetch new reels now</button>
+<small id="fres"></small></div>
+<div class="card"><b>Channels</b><div id="slist"></div></div>
+<div class="card"><b>Latest auto reels</b><div id="alist" class="list"></div></div>
+</div></main>
+<div id="toast"></div>
+<script>
+const sb=supabase.createClient('https://tbrfteyggdpfqjxownab.supabase.co','sb_publishable_9gBX1AgS05UvULNUeiCYMg_CQboi_jq');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800);}
+async function login(e){e.preventDefault();
+ const {error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});
+ if(error)return alert(error.message);enter();}
+async function enter(){
+ const {data:p}=await sb.from('profiles').select('is_admin').single();
+ if(!p?.is_admin){await sb.auth.signOut();return alert('Not an admin account');}
+ $('login').classList.add('hide');$('app').classList.remove('hide');loadAll();}
+function row(table,id,title,sub,active){
+ return `<div class="line"><span><b>${esc(title)}</b>${sub?'<br><small>'+esc(sub)+'</small>':''}</span><span><label><input type="checkbox" data-tog="1" data-t="${table}" data-id="${id}" ${active?'checked':''}> on</label><button class="d" data-del="1" data-t="${table}" data-id="${id}">Delete</button></span></div>`;}
+async function loadSrc(){
+ const {data,error}=await sb.from('reel_sources').select().order('id');
+ if(error){$('slist').innerHTML='<small>Run the reels database code in Supabase first.</small>';return;}
+ $('slist').innerHTML=(data||[]).map(r=>row('reel_sources',r.id,r.name||r.handle,r.handle+(r.last_fetch?' · checked '+new Date(r.last_fetch).toLocaleString():' · not checked yet'),r.active)).join('')||'<small>No channels yet</small>';}
+async function loadAuto(){
+ const {data}=await sb.from('reels').select('id,title,active').eq('source','youtube').order('id',{ascending:false}).limit(40);
+ $('alist').innerHTML=(data||[]).map(r=>row('reels',r.id,r.title||'(no title)','',r.active)).join('')||'<small>Nothing fetched yet</small>';}
+function loadAll(){loadSrc();loadAuto();}
+async function addSrc(e){e.preventDefault();
+ let h=$('sh').value.trim();if(h&&!h.startsWith('@'))h='@'+h;
+ const {error}=await sb.from('reel_sources').insert({handle:h,name:$('sn').value.trim()||null});
+ if(error)return alert(error.message);e.target.reset();toast('Channel added');loadSrc();}
+async function fetchNow(){
+ $('fbtn').disabled=true;$('fres').textContent='Fetching... this can take a few seconds';
+ const {data,error}=await sb.functions.invoke('import-reels',{body:{}});
+ $('fbtn').disabled=false;
+ if(error){$('fres').textContent='Error: '+(error.message||error);return;}
+ $('fres').textContent='Added '+(data?.added??0)+' new reels.'+((data?.notes||[]).length?' Notes: '+data.notes.join('; '):'');
+ loadAll();}
+document.addEventListener('click',async e=>{const t=e.target;
+ if(t.dataset.del){if(!confirm('Delete this item?'))return;
+  const {error}=await sb.from(t.dataset.t).delete().eq('id',+t.dataset.id);
+  if(error)return alert(error.message);toast('Deleted');loadAll();}});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset.tog){const {error}=await sb.from(t.dataset.t).update({active:t.checked}).eq('id',+t.dataset.id);
+  if(error)alert(error.message);else toast('Saved');}});
+(async()=>{const {data}=await sb.auth.getSession();if(data.session)enter();})();
+</script></body></html>
