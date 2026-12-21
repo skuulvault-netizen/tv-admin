@@ -52,7 +52,7 @@ function row(table,id,title,sub,active){
  return `<div class="line"><span><b>${esc(title)}</b>${sub?'<br><small>'+esc(sub)+'</small>':''}</span><span><label><input type="checkbox" data-tog="1" data-t="${table}" data-id="${id}" ${active?'checked':''}> on</label><button class="d" data-del="1" data-t="${table}" data-id="${id}">Delete</button></span></div>`;}
 async function loadSrc(){
  const {data,error}=await sb.from('reel_sources').select().order('id');
- if(error){$('slist').innerHTML='<small>Run the reels database code in Supabase first.</small>';return;}
+ if(error){$('slist').innerHTML='<small>Run update_8.sql in Supabase first.</small>';return;}
  $('slist').innerHTML=(data||[]).map(r=>row('reel_sources',r.id,r.name||r.handle,r.handle+(r.last_fetch?' · checked '+new Date(r.last_fetch).toLocaleString():' · not checked yet'),r.active)).join('')||'<small>No channels yet</small>';}
 async function loadAuto(){
  const {data}=await sb.from('reels').select('id,title,active').eq('source','youtube').order('id',{ascending:false}).limit(40);
