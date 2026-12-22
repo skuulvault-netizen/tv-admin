@@ -37,6 +37,7 @@ label input{width:auto;margin:0}
 </div></main>
 <div id="toast"></div>
 <script>
+const FUNCTION_NAME='super-worker';
 const sb=supabase.createClient('https://tbrfteyggdpfqjxownab.supabase.co','sb_publishable_9gBX1AgS05UvULNUeiCYMg_CQboi_jq');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -52,7 +53,7 @@ function row(table,id,title,sub,active){
  return `<div class="line"><span><b>${esc(title)}</b>${sub?'<br><small>'+esc(sub)+'</small>':''}</span><span><label><input type="checkbox" data-tog="1" data-t="${table}" data-id="${id}" ${active?'checked':''}> on</label><button class="d" data-del="1" data-t="${table}" data-id="${id}">Delete</button></span></div>`;}
 async function loadSrc(){
  const {data,error}=await sb.from('reel_sources').select().order('id');
- if(error){$('slist').innerHTML='<small>Run update_8.sql in Supabase first.</small>';return;}
+ if(error){$('slist').innerHTML='<small>Run the reels database code in Supabase first.</small>';return;}
  $('slist').innerHTML=(data||[]).map(r=>row('reel_sources',r.id,r.name||r.handle,r.handle+(r.last_fetch?' · checked '+new Date(r.last_fetch).toLocaleString():' · not checked yet'),r.active)).join('')||'<small>No channels yet</small>';}
 async function loadAuto(){
  const {data}=await sb.from('reels').select('id,title,active').eq('source','youtube').order('id',{ascending:false}).limit(40);
@@ -64,9 +65,10 @@ async function addSrc(e){e.preventDefault();
  if(error)return alert(error.message);e.target.reset();toast('Channel added');loadSrc();}
 async function fetchNow(){
  $('fbtn').disabled=true;$('fres').textContent='Fetching... this can take a few seconds';
- const {data,error}=await sb.functions.invoke('import-reels',{body:{}});
+ const {data,error}=await sb.functions.invoke(FUNCTION_NAME,{body:{}});
  $('fbtn').disabled=false;
  if(error){$('fres').textContent='Error: '+(error.message||error);return;}
+ if(data&&data.error){$('fres').textContent='Error: '+data.error;return;}
  $('fres').textContent='Added '+(data?.added??0)+' new reels.'+((data?.notes||[]).length?' Notes: '+data.notes.join('; '):'');
  loadAll();}
 document.addEventListener('click',async e=>{const t=e.target;
